@@ -1,11 +1,13 @@
 /* Charte Ecolia : mêmes bleus que la page de connexion (marine -> bleu du logo #0048a8). */
 .page {
-  min-height: 100vh;
-  min-height: 100dvh;
+  /* Page fixe : jamais de défilement de la page elle-même. */
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px 16px;
+  padding: 12px;
   background:
     radial-gradient(circle at 85% 10%, rgba(229, 161, 0, 0.14) 0%, transparent 36%),
     linear-gradient(135deg, var(--sylium-marine-900, #001854) 0%, var(--sylium-marine, #002460) 45%, var(--color-primary, #0048a8) 100%);
@@ -17,35 +19,40 @@
   background: var(--color-card, #fff);
   color: var(--color-text, #1c2733);
   border-radius: 20px;
-  padding: 30px 26px;
+  padding: clamp(16px, 3.2vh, 28px) 24px;
   box-shadow: 0 24px 60px rgba(0, 12, 48, 0.4);
+  /* Le contenu est compact pour tenir à l'écran ; en dernier recours (très petit écran), défilement interne discret. */
+  max-height: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
 }
+.card::-webkit-scrollbar { display: none; }
 
 .logo {
-  width: 48px;
-  height: 48px;
+  width: 42px;
+  height: 42px;
   border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
   color: #fff;
   background: linear-gradient(135deg, var(--sylium-marine, #002460) 0%, var(--color-primary, #0048a8) 100%);
   box-shadow: 0 0 0 2px rgba(229, 161, 0, 0.7); /* même liseré doré que le logo de la connexion */
 }
 
 .title {
-  margin: 0 0 6px;
-  font-size: 1.4rem;
+  margin: 0 0 4px;
+  font-size: 1.3rem;
   font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--sylium-marine, #002460);
 }
 
 .subtitle {
-  margin: 0 0 16px;
-  font-size: 0.9rem;
-  line-height: 1.5;
+  margin: 0 0 6px;
+  font-size: 0.85rem;
+  line-height: 1.45;
   color: var(--color-text-muted, #5b6b7b);
 }
 
@@ -75,7 +82,7 @@
 .label {
   font-size: 0.8rem;
   font-weight: 600;
-  margin: 12px 0 6px;
+  margin: 10px 0 5px;
   color: var(--color-text-muted, #5b6b7b);
 }
 
@@ -83,7 +90,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 50px;
+  height: 46px;
   border: 1.5px solid var(--color-border, #d5dde5);
   border-radius: 12px;
   padding: 0 12px;
@@ -124,11 +131,12 @@
 
 .regles {
   list-style: none;
-  margin: 14px 0 4px;
+  margin: 12px 0 2px;
   padding: 0;
   display: grid;
-  gap: 5px;
-  font-size: 0.8rem;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+  font-size: 0.74rem;
   color: var(--color-text-dim, #7b8794);
 }
 
@@ -136,8 +144,8 @@
 .regleOk { color: var(--color-primary, #0048a8); font-weight: 600; }
 
 .submit {
-  margin-top: 16px;
-  height: 52px;
+  margin-top: 14px;
+  height: 48px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -165,7 +173,7 @@
 
 .lien {
   display: block;
-  margin: 14px auto 0;
+  margin: 10px auto 0;
   border: none;
   background: none;
   font-family: inherit;
@@ -177,6 +185,8 @@
 }
 
 .lien:hover { color: var(--sylium-marine, #002460); }
+
+@media (max-width: 380px) { .regles { grid-template-columns: 1fr; } }
 
 @media (prefers-reduced-motion: reduce) {
   .submit, .inputWrapper { transition: none; }

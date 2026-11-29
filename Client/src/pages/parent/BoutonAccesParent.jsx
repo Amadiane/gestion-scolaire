@@ -13,6 +13,51 @@ function numeroWhatsApp(tel) {
   return c.length === 9 ? `224${c}` : c;
 }
 
+// Copie dans le presse-papiers, avec repli pour les navigateurs qui refusent l'API moderne.
+async function copierTexte(texte) {
+  try {
+    await navigator.clipboard.writeText(texte);
+    return true;
+  } catch {
+    try {
+      const zone = document.createElement('textarea');
+      zone.value = texte;
+      zone.style.position = 'fixed';
+      zone.style.opacity = '0';
+      document.body.appendChild(zone);
+      zone.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(zone);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+}
+
+function ChampCopiable({ etiquette, valeur }) {
+  const [copie, setCopie] = useState(false);
+  const copier = async () => {
+    if (await copierTexte(valeur)) {
+      setCopie(true);
+      setTimeout(() => setCopie(false), 1800);
+    }
+  };
+  return (
+    <div className={styles.champ}>
+      <span className={styles.etiquette}>{etiquette}</span>
+      <div className={styles.ligneValeur}>
+        <span className={styles.valeur}>{valeur}</span>
+        <button type="button" className={copie ? styles.copieOk : styles.copier} onClick={copier}
+          aria-label={`Copier ${etiquette.toLowerCase()}`}>
+          {copie ? <Check size={15} /> : <Copy size={15} />}
+          {copie ? 'Copié' : 'Copier'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function BoutonAccesParent({ parent, onDone }) {
   const [res, setRes] = useState(null);
   const [erreur, setErreur] = useState('');
@@ -43,12 +88,8 @@ export default function BoutonAccesParent({ parent, onDone }) {
     : '';
 
   const copier = async () => {
-    try {
-      await navigator.clipboard.writeText(message);
-      setCopie(true);
-    } catch {
-      setErreur('Copie impossible : sélectionnez le texte à la main.');
-    }
+    if (await copierTexte(message)) setCopie(true);
+    else setErreur('Copie impossible : sélectionnez le texte à la main.');
   };
 
   return (
@@ -63,14 +104,8 @@ export default function BoutonAccesParent({ parent, onDone }) {
       {res && (
         <div className={styles.boite} role="status">
           <div className={styles.identifiants}>
-            <div>
-              <span className={styles.etiquette}>Identifiant</span>
-              <span className={styles.valeur}>{res.username}</span>
-            </div>
-            <div>
-              <span className={styles.etiquette}>Mot de passe temporaire</span>
-              <span className={styles.valeur}>{res.nouveau_mot_de_passe}</span>
-            </div>
+            <ChampCopiable etiquette="Identifiant" valeur={res.username} />
+            <ChampCopiable etiquette="Mot de passe temporaire" valeur={res.nouveau_mot_de_passe} />
           </div>
           <p className={styles.note}>
             Affiché une seule fois. Le parent devra choisir son propre mot de passe à la première connexion.

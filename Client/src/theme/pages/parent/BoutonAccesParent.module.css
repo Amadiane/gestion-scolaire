@@ -23,7 +23,17 @@
   width: 100%; box-sizing: border-box; padding: 16px; border-radius: 12px;
   background: #f4f8fd; border: 1px solid #d3e1f4;
 }
-.identifiants { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.identifiants { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.champ { min-width: 0; }
+.ligneValeur { display: flex; align-items: stretch; gap: 8px; }
+.ligneValeur .valeur { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.copier, .copieOk {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 0 12px; min-height: 40px;
+  border-radius: 8px; font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer;
+  background: #fff; color: #0048a8; border: 1px solid #c9d8ee;
+}
+.copier:hover { background: #eef4fc; border-color: #0048a8; }
+.copieOk { background: #e8f7ee; color: #17703f; border-color: #b9e3c9; }
 .etiquette { display: block; font-size: .75rem; color: #64748b; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
 .valeur {
   display: inline-block; padding: 8px 12px; border-radius: 8px; background: #fff; border: 1px solid #d3e1f4;
