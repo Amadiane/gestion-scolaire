@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import api from '../../api/api';
-import { formatGNF } from '../../utils/finance';
+import api from '../../services/api.js';
+import CONFIG from '../../config/config.js';
+import { formatGNF } from '../../utils/finance.js';
 import styles from '../../theme/pages/parent/EspaceParent.module.css';
 
 const ONGLETS = [
@@ -10,6 +11,8 @@ const ONGLETS = [
   { id: 'presences', label: 'Absences' },
   { id: 'emploi', label: 'Emploi' },
 ];
+// Base de l'API, déduite de l'adresse des parents (parents/ retiré).
+const RACINE = String(CONFIG.API_PARENTS || '').replace(/parents\/?$/, '');
 const JOURS = ['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
 const TRIMESTRES = { t1: '1er trimestre', t2: '2e trimestre', t3: '3e trimestre' };
 
@@ -18,12 +21,12 @@ export default function EspaceParent() {
   const [annee, setAnnee] = useState(null);
   const [enfantId, setEnfantId] = useState(null);
   const [onglet, setOnglet] = useState('notes');
-  const [donnees, setDonnees] = useState(null);
+  const [brut, setDonnees] = useState(null);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState('');
 
   useEffect(() => {
-    api.get('/api/parent/enfants/')
+    api.get(`${RACINE}parent/enfants/`)
       .then(({ data }) => {
         setEnfants(data.enfants);
         setAnnee(data.annee_active);
@@ -34,12 +37,15 @@ export default function EspaceParent() {
   }, []);
 
   useEffect(() => {
-    if (!enfantId) return;
+    if (!enfantId) return undefined;
+    let ignore = false; // ignore une réponse arrivée après un changement d'onglet ou d'enfant
+    const cle = `${enfantId}-${onglet}`;
     setDonnees(null);
     setErreur('');
-    api.get(`/api/parent/enfants/${enfantId}/${onglet}/`)
-      .then(({ data }) => setDonnees(data))
-      .catch(() => setErreur('Chargement impossible pour le moment.'));
+    api.get(`${RACINE}parent/enfants/${enfantId}/${onglet}/`)
+      .then(({ data }) => { if (!ignore) setDonnees({ cle, data }); })
+      .catch(() => { if (!ignore) setErreur('Chargement impossible pour le moment.'); });
+    return () => { ignore = true; };
   }, [enfantId, onglet]);
 
   const deconnexion = () => {
@@ -49,6 +55,10 @@ export default function EspaceParent() {
     localStorage.removeItem('user');
     window.location.href = '/login';
   };
+
+  // Les données ne sont affichées que pour l'onglet et l'enfant demandés :
+  // évite d'afficher l'ancien contenu (au mauvais format) pendant le changement d'onglet.
+  const donnees = brut && brut.cle === `${enfantId}-${onglet}` ? brut.data : null;
 
   if (chargement) return <div className={styles.page}><p className={styles.vide}>Chargement…</p></div>;
 
