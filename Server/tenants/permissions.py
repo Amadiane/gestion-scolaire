@@ -64,3 +64,26 @@ class IsFondateurOuDirecteur(permissions.BasePermission):
         if not user or not user.is_authenticated or user.is_superuser:
             return False
         return getattr(user, "role", None) in ("fondateur", "directeur") and request.method in permissions.SAFE_METHODS
+
+
+class IsParent(permissions.BasePermission):
+    """Espace parent : réservé aux comptes de rôle « parent »."""
+    message = "Cet espace est réservé aux parents."
+
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(
+            user and user.is_authenticated and not user.is_superuser
+            and getattr(user, "role", None) == "parent"
+        )
+
+
+class IsDirecteurOuSecretaire(permissions.BasePermission):
+    message = "Seuls la direction et le secrétariat peuvent gérer les accès des parents."
+
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(
+            user and user.is_authenticated and not user.is_superuser
+            and getattr(user, "role", None) in ("directeur", "secretaire")
+        )

@@ -5,8 +5,12 @@ from django.utils import timezone
 
 
 class Parent(models.Model):
-    # ... (déjà fait à l'étape précédente, inchangé)
     ecole = models.ForeignKey(School, on_delete=models.CASCADE, related_name="parents")
+    # Compte de connexion du parent (espace parents). Vide tant que l'école n'a pas créé son accès.
+    utilisateur = models.OneToOneField(
+        "accounts.Utilisateur", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="fiche_parent",
+    )
     nom = models.CharField(max_length=100)
     prenom = models.CharField(max_length=100)
     telephone = models.CharField(max_length=20)
@@ -46,16 +50,13 @@ class Eleve(models.Model):
     parents = models.ManyToManyField(Parent, through="RelationParentEleve", related_name="enfants")
     statut = models.CharField(max_length=20, choices=Statut.choices, default=Statut.ACTIF)
     date_inscription = models.DateField(auto_now_add=True)
-        # Référence générée par l'appareil lors d'une saisie hors ligne : empêche les doublons à la synchronisation.
+    # Référence générée par l'appareil lors d'une saisie hors ligne : empêche les doublons à la synchronisation.
     reference_client = models.UUIDField(null=True, blank=True, editable=False)
 
     class Meta:
         verbose_name = "Élève"
         verbose_name_plural = "Élèves"
         ordering = ["nom", "prenom"]
-        # constraints = [
-        #     models.UniqueConstraint(fields=["ecole", "matricule"], name="matricule_unique_par_ecole")
-        # ]
         constraints = [
             models.UniqueConstraint(fields=["ecole", "matricule"], name="matricule_unique_par_ecole"),
             models.UniqueConstraint(
@@ -87,6 +88,7 @@ class Eleve(models.Model):
         if not self.matricule:
             self.matricule = self.generer_matricule()
         super().save(*args, **kwargs)
+
     def classe_actuelle(self, annee_scolaire=None):
         """Retourne la classe de cet élève pour l'année donnée
         (ou l'année active de l'école si non précisée)."""
@@ -94,7 +96,6 @@ class Eleve(models.Model):
             annee_scolaire = self.ecole.annees_scolaires.filter(est_active=True).first()
         inscription = self.inscriptions.filter(annee_scolaire=annee_scolaire).first()
         return inscription.classe if inscription else None
-
 
 
 class RelationParentEleve(models.Model):
@@ -117,18 +118,12 @@ class RelationParentEleve(models.Model):
     class Meta:
         verbose_name = "Relation parent-élève"
         verbose_name_plural = "Relations parent-élève"
-        # Empêche d'enregistrer deux fois le même lien (même parent,
-        # même élève) par erreur de saisie.
         constraints = [
-            models.UniqueConstraint(
-                fields=["parent", "eleve"], name="lien_parent_eleve_unique"
-            )
+            models.UniqueConstraint(fields=["parent", "eleve"], name="lien_parent_eleve_unique")
         ]
 
     def __str__(self):
         return f"{self.parent} — {self.get_type_lien_display()} de {self.eleve}"
-
-
 
 
 from academique.models import Classe, AnneeScolaire

@@ -1,0 +1,26 @@
+.page { max-width: 520px; margin: 0 auto; min-height: 100vh; background: #f5f7fb; padding-bottom: 32px; }
+.entete { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px; background: #0f1f3d; color: #fff; }
+.entete h1 { margin: 0; font-size: 1.15rem; }
+.entete span { font-size: .8rem; opacity: .75; }
+.sortie { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.4); border-radius: 8px; padding: 8px 12px; min-height: 40px; }
+.enfants { display: flex; gap: 8px; overflow-x: auto; padding: 14px 16px 4px; }
+.enfant, .enfantActif { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; border-radius: 12px; border: 1px solid #d8deea; background: #fff; color: #0f1f3d; min-height: 48px; }
+.enfantActif { background: #0f1f3d; color: #fff; border-color: #0f1f3d; }
+.enfant small, .enfantActif small { opacity: .7; }
+.onglets { display: flex; gap: 6px; padding: 12px 16px; }
+.onglet, .ongletActif { flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid #d8deea; background: #fff; color: #0f1f3d; font-weight: 600; }
+.ongletActif { background: #c9a227; border-color: #c9a227; color: #0f1f3d; }
+.liste { list-style: none; margin: 0; padding: 0 16px; display: grid; gap: 8px; }
+.liste li { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #fff; border-radius: 12px; padding: 12px 14px; }
+.liste li div { display: flex; flex-direction: column; }
+.liste small { color: #6b7690; }
+.resume { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 16px 12px; }
+.resume div { background: #fff; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 2px; }
+.resume small { color: #6b7690; }
+.reste b { color: #b42318; }
+.solde b { color: #1a7f4b; }
+.vide { text-align: center; color: #6b7690; padding: 24px 16px; }
+.erreur { margin: 0 16px; padding: 10px 12px; border-radius: 10px; background: #fdecea; color: #b42318; }
+.jour { margin: 16px 16px 6px; font-size: .95rem; color: #0f1f3d; }
+.onglets { overflow-x: auto; }
+.onglet, .ongletActif { flex: 0 0 auto; padding: 0 14px; }

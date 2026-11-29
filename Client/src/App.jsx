@@ -35,9 +35,10 @@ import MonEmploi from './pages/enseignant/MonEmploi.jsx';
 import Guide from './pages/admin/Guide.jsx';
 import Sylium from './pages/sylium/Sylium.jsx';
 import DashboardFondateur from './pages/fondateur/DashboardFondateur.jsx';
+import EspaceParent from './pages/parent/EspaceParent.jsx';
 
 const ROLES_ADMIN = ['directeur', 'secretaire', 'comptable', 'surveillant', 'censeur'];
-const ACCUEIL = { enseignant: '/enseignant', fondateur: '/fondateur' };
+const ACCUEIL = { enseignant: '/enseignant', fondateur: '/fondateur', parent: '/parent' };
 ROLES_ADMIN.forEach((r) => { ACCUEIL[r] = '/dashboardAdmin'; });
 
 // Le contrôle réel est fait par l'API ; ceci évite d'afficher des pages vides.
@@ -93,7 +94,6 @@ function App() {
           </PrivateRoute>
         }
       />
-      
 
       <Route
         path="/dashboardAdmin"
@@ -150,6 +150,15 @@ function App() {
         element={
           <PrivateRoute roles={['fondateur']}>
             <DashboardFondateur />
+          </PrivateRoute>
+        }
+      />
+
+      <Route
+        path="/parent"
+        element={
+          <PrivateRoute roles={['parent']}>
+            <EspaceParent />
           </PrivateRoute>
         }
       />

@@ -1,11 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Phone, Mail, MapPin, GraduationCap } from 'lucide-react';
+import { ArrowLeft, Phone, Mail, MapPin, GraduationCap, KeyRound } from 'lucide-react';
 import api from '../../services/api.js';
 import CONFIG from '../../config/config.js';
+import BoutonAccesParent from '../parent/BoutonAccesParent.jsx';
 import styles from '../../theme/pages/admin/FicheParent.module.css';
 
 const TYPE_LIEN_LABEL = { pere: 'Père', mere: 'Mère', tuteur: 'Tuteur légal', autre: 'Autre' };
+// Seules la direction et le secrétariat gèrent les accès (le serveur le vérifie aussi).
+const ROLES_ACCES = ['directeur', 'secretaire'];
 
 const comparer = (a, b) =>
   String(a || '').localeCompare(String(b || ''), 'fr', { numeric: true, sensitivity: 'base' });
@@ -13,29 +16,31 @@ const comparer = (a, b) =>
 const FicheParent = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const user = JSON.parse(localStorage.getItem('user') || '{}');
+  const peutGererAcces = ROLES_ACCES.includes(user.role);
+
   const [parent, setParent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    const charger = async () => {
-      setLoading(true);
-      setError('');
-      try {
-        const res = await api.get(`${CONFIG.API_PARENTS}${id}/`);
-        setParent(res.data);
-      } catch (err) {
-        setError(
-          err.response?.status === 404
-            ? "Ce parent n'existe pas ou n'appartient pas à votre école."
-            : "Impossible de charger la fiche de ce parent."
-        );
-      } finally {
-        setLoading(false);
-      }
-    };
-    charger();
+  const charger = useCallback(async (silencieux = false) => {
+    if (!silencieux) setLoading(true);
+    setError('');
+    try {
+      const res = await api.get(`${CONFIG.API_PARENTS}${id}/`);
+      setParent(res.data);
+    } catch (err) {
+      setError(
+        err.response?.status === 404
+          ? "Ce parent n'existe pas ou n'appartient pas à votre école."
+          : "Impossible de charger la fiche de ce parent."
+      );
+    } finally {
+      setLoading(false);
+    }
   }, [id]);
+
+  useEffect(() => { charger(); }, [charger]);
 
   if (loading) return <div className={styles.wrapper}><p className={styles.stateMsg}>Chargement...</p></div>;
   if (error) {
@@ -82,6 +87,20 @@ const FicheParent = () => {
           </div>
         </div>
       </div>
+
+      {peutGererAcces && (
+        <div className={styles.card}>
+          <h2 className={styles.cardTitle}>
+            <KeyRound size={16} /> Accès à l'espace parents
+          </h2>
+          <p className={styles.emptyMsg}>
+            {parent.a_acces
+              ? "Ce parent a un compte. Réinitialisez l'accès s'il a oublié son mot de passe ou si son compte est bloqué."
+              : "Ce parent n'a pas encore de compte. Créez son accès puis envoyez-lui le message par WhatsApp."}
+          </p>
+          <BoutonAccesParent parent={parent} onDone={() => charger(true)} />
+        </div>
+      )}
 
       <div className={styles.card}>
         <h2 className={styles.cardTitle}>

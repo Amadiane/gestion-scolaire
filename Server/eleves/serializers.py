@@ -6,13 +6,19 @@ from .models import Eleve, Inscription, Parent, RelationParentEleve
 
 
 class ParentSerializer(serializers.ModelSerializer):
+    # Indique seulement si un compte existe : jamais l'identifiant du compte ni un mot de passe.
+    a_acces = serializers.SerializerMethodField()
+
     class Meta:
         model = Parent
         fields = [
             "id", "ecole", "nom", "prenom", "telephone", "telephone_secondaire",
-            "email", "adresse", "date_creation",
+            "email", "adresse", "date_creation", "a_acces",
         ]
-        read_only_fields = ["ecole", "date_creation"]
+        read_only_fields = ["ecole", "date_creation", "a_acces"]
+
+    def get_a_acces(self, obj):
+        return obj.utilisateur_id is not None
 
     def validate_telephone_secondaire(self, valeur):
         return (valeur or "").strip()
@@ -32,7 +38,6 @@ class RelationParentEleveSerializer(MemeEcoleMixin, serializers.ModelSerializer)
 
 class EleveSerializer(serializers.ModelSerializer):
     # CloudinaryField n'est pas reconnu par DRF : on le déclare explicitement.
-    # FileField gère la lecture (URL Cloudinary) et l'écriture (upload).
     photo = serializers.FileField(required=False, allow_null=True)
     classe_actuelle_nom = serializers.SerializerMethodField()
 
@@ -60,17 +65,19 @@ class EleveResumeSerializer(serializers.ModelSerializer):
 
 class ParentDetailSerializer(serializers.ModelSerializer):
     enfants = serializers.SerializerMethodField()
+    a_acces = serializers.SerializerMethodField()
 
     class Meta:
         model = Parent
         fields = [
             "id", "ecole", "nom", "prenom", "telephone", "telephone_secondaire", "email",
-            "adresse", "date_creation", "enfants",
+            "adresse", "date_creation", "a_acces", "enfants",
         ]
 
+    def get_a_acces(self, obj):
+        return obj.utilisateur_id is not None
+
     def get_enfants(self, obj):
-        # Passe par la table de liaison pour récupérer le type de lien
-        # (père, mère, tuteur) en même temps que chaque élève.
         relations = obj.relationparenteleve_set.select_related("eleve")
         return [
             {
