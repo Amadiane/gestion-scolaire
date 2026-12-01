@@ -8,6 +8,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path("", include("accounts.urls")),
     path("api/", include("academique.urls")),
+    path("api/", include("academique.urls_publication")),  # publication des bulletins aux parents
     path("api/", include("eleves.urls")),
     path("api/", include("eleves.urls_parent")),  # espace parents + création des accès
     path("api/", include("statistiques.urls")),

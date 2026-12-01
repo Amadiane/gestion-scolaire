@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FileText, Download, CheckCircle, Search, ChevronUp, ChevronDown, X } from 'lucide-react';
+import { FileText, Download, CheckCircle, Search, ChevronUp, ChevronDown, X, Send, EyeOff } from 'lucide-react';
 import api from '../../services/api.js';
 import CONFIG from '../../config/config.js';
 import BoutonRetour from '../../components/BoutonRetour/BoutonRetour.jsx';
@@ -10,6 +10,18 @@ import styles from '../../theme/pages/admin/Bulletins.module.css';
 import listes from '../../theme/pages/admin/Listes.module.css';
 
 const TRIMESTRE_LABEL = { t1: '1er trimestre', t2: '2ème trimestre', t3: '3ème trimestre' };
+const STATUT_LABEL = { brouillon: 'Brouillon', valide: 'Validé', publie: 'Publié aux parents' };
+
+// Adresse de base de l'API, déduite de celle des bulletins (…/api/bulletins/ -> …/api/).
+const RACINE_API = String(CONFIG.API_BULLETINS || '').replace(/bulletins\/?$/, '');
+const URL_PUBLICATION = `${RACINE_API}publication-bulletins/`;
+// Seuls la direction et le censeur publient (le serveur le vérifie aussi).
+const ROLES_PUBLICATION = ['directeur', 'censeur'];
+
+const messageErreur = (err, defaut) => {
+  if (err.response?.status === 403) return 'Seuls le directeur et le censeur peuvent publier les bulletins.';
+  return err.response?.data?.detail || defaut;
+};
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const comparer = (a, b) =>
@@ -37,6 +49,8 @@ const comparateurs = {
 
 const Bulletins = () => {
   const navigate = useNavigate();
+  const user = JSON.parse(localStorage.getItem('user') || '{}');
+  const peutPublier = ROLES_PUBLICATION.includes(user.role);
   const [bulletins, setBulletins] = useState([]);
   const [loading, setLoading] = useState(true);
   const [actionId, setActionId] = useState(null);
@@ -46,8 +60,8 @@ const Bulletins = () => {
   const [statutFiltre, setStatutFiltre] = useState('');
   const [tri, setTri] = useState({ cle: 'classe', sens: 'asc' });
 
-  const charger = async () => {
-    setLoading(true);
+  const charger = async (silencieux = false) => {
+    if (!silencieux) setLoading(true);
     try {
       const res = await api.get(CONFIG.API_BULLETINS);
       setBulletins(res.data);
@@ -64,11 +78,35 @@ const Bulletins = () => {
     setActionId(bulletin.id);
     try {
       await api.post(CONFIG.API_BULLETIN_VALIDER(bulletin.id));
-      charger();
+      await charger(true);
     } catch (err) {
       alert(err.response?.status === 403
         ? 'Seul le directeur peut valider un bulletin.'
         : 'Impossible de valider ce bulletin.');
+    } finally {
+      setActionId(null);
+    }
+  };
+
+  const handlePublier = async (bulletin) => {
+    setActionId(bulletin.id);
+    try {
+      await api.post(`${URL_PUBLICATION}${bulletin.id}/publier/`);
+      await charger(true);
+    } catch (err) {
+      alert(messageErreur(err, 'Impossible de publier ce bulletin.'));
+    } finally {
+      setActionId(null);
+    }
+  };
+
+  const handleDepublier = async (bulletin) => {
+    setActionId(bulletin.id);
+    try {
+      await api.post(`${URL_PUBLICATION}${bulletin.id}/depublier/`);
+      await charger(true);
+    } catch (err) {
+      alert(messageErreur(err, 'Impossible de retirer ce bulletin.'));
     } finally {
       setActionId(null);
     }
@@ -131,6 +169,40 @@ const Bulletins = () => {
   if (tri.sens === 'desc') bulletinsFiltres.reverse();
 
   const nbBrouillons = bulletins.filter((b) => b.statut === 'brouillon').length;
+  const nbValides = bulletins.filter((b) => b.statut === 'valide').length;
+
+  // Publication d'une classe entière : possible quand une classe ET un trimestre sont choisis.
+  const groupe = classeFiltre && periode
+    ? bulletins.filter((b) => b.classe_nom === classeFiltre && b.trimestre === periode)
+    : [];
+  const nbValidesGroupe = groupe.filter((b) => b.statut === 'valide').length;
+  const [publicationEnCours, setPublicationEnCours] = useState(false);
+
+  const handlePublierClasse = async () => {
+    if (!groupe.length) return;
+    const ok = window.confirm(
+      `Publier ${nbValidesGroupe} bulletin(s) validé(s) de ${classeFiltre} (${TRIMESTRE_LABEL[periode]}) ?\n` +
+      'Les parents pourront les consulter et les télécharger.'
+    );
+    if (!ok) return;
+    setPublicationEnCours(true);
+    try {
+      const { data } = await api.post(`${URL_PUBLICATION}classe/`, {
+        classe: groupe[0].classe,
+        annee_scolaire: groupe[0].annee_scolaire,
+        trimestre: periode,
+      });
+      await charger(true);
+      alert(
+        `${data.publies} bulletin(s) publié(s).` +
+        (data.non_valides > 0 ? `\n${data.non_valides} bulletin(s) encore en brouillon : validez-les d'abord.` : '')
+      );
+    } catch (err) {
+      alert(messageErreur(err, 'Impossible de publier cette classe.'));
+    } finally {
+      setPublicationEnCours(false);
+    }
+  };
   const filtresActifs = recherche || periode || classeFiltre || statutFiltre;
   const effacerFiltres = () => {
     setRecherche('');
@@ -153,6 +225,7 @@ const Bulletins = () => {
       <p className={styles.subtitle}>
         {bulletins.length} bulletin(s)
         {nbBrouillons > 0 && ` · ${nbBrouillons} brouillon(s) à valider`}
+        {nbValides > 0 && ` · ${nbValides} validé(s) non publié(s)`}
       </p>
 
       {!loading && bulletins.length > 0 && (
@@ -194,7 +267,7 @@ const Bulletins = () => {
             aria-label="Filtrer par statut"
           >
             <option value="">Tous les statuts</option>
-            {statutsDispo.map((s) => <option key={s} value={s}>{majuscule(s)}</option>)}
+            {statutsDispo.map((s) => <option key={s} value={s}>{STATUT_LABEL[s] || majuscule(s)}</option>)}
           </select>
 
           {filtresActifs && (
@@ -202,6 +275,25 @@ const Bulletins = () => {
               <X size={14} /> Effacer les filtres
             </button>
           )}
+        </div>
+      )}
+
+      {peutPublier && !loading && groupe.length > 0 && (
+        <div className={styles.publierBarre}>
+          <p>
+            <strong>{classeFiltre} · {TRIMESTRE_LABEL[periode]}</strong>
+            <span>
+              {nbValidesGroupe > 0
+                ? `${nbValidesGroupe} bulletin(s) validé(s) prêt(s) à être publié(s) aux parents.`
+                : 'Aucun bulletin validé à publier pour cette classe.'}
+            </span>
+          </p>
+          <button
+            type="button" className={styles.publierBouton}
+            onClick={handlePublierClasse} disabled={publicationEnCours || nbValidesGroupe === 0}
+          >
+            <Send size={15} /> {publicationEnCours ? 'Publication…' : 'Publier la classe'}
+          </button>
         </div>
       )}
 
@@ -252,7 +344,7 @@ const Bulletins = () => {
                     </td>
                     <td data-label="Rang">{b.rang || '—'}</td>
                     <td data-label="Statut">
-                      <span className={`${styles.badge} ${styles['badge_' + b.statut]}`}>{b.statut}</span>
+                      <span className={`${styles.badge} ${styles['badge_' + b.statut]}`}>{STATUT_LABEL[b.statut] || b.statut}</span>
                     </td>
                     <td data-label="Actions" className={styles.actionsCell}>
                       {b.statut === 'brouillon' && (
@@ -263,6 +355,26 @@ const Bulletins = () => {
                           title="Valider"
                         >
                           <CheckCircle size={15} />
+                        </button>
+                      )}
+                      {peutPublier && b.statut === 'valide' && (
+                        <button
+                          className={styles.iconButton}
+                          onClick={() => handlePublier(b)}
+                          disabled={actionId === b.id}
+                          title="Publier aux parents"
+                        >
+                          <Send size={15} />
+                        </button>
+                      )}
+                      {peutPublier && b.statut === 'publie' && (
+                        <button
+                          className={styles.iconButton}
+                          onClick={() => handleDepublier(b)}
+                          disabled={actionId === b.id}
+                          title="Retirer de l'espace parents"
+                        >
+                          <EyeOff size={15} />
                         </button>
                       )}
                       <button

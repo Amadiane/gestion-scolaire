@@ -11,6 +11,8 @@ from rest_framework.test import APITestCase
 
 from datetime import time
 
+from django.utils import timezone
+
 from academique.emploi_models import CreneauEmploi
 from academique.models import Bulletin, Matiere, Note
 from accounts.models import Utilisateur
@@ -129,6 +131,73 @@ class EspaceParentTests(APITestCase):
         d = self.client.get(self.url(self.enfant1, "emploi")).data
         self.assertEqual(d["classe"], self.classe_a.nom)
         self.assertEqual([c["intitule"] for c in d["creneaux"]], ["Maths"])
+
+    def test_telechargement_pdf_d_un_bulletin_publie(self):
+        annee = self.classe_a.annee_scolaire
+        pub = Bulletin.objects.create(ecole=self.ecole_a, eleve=self.enfant1, classe=self.classe_a,
+                                      annee_scolaire=annee, trimestre="t1", statut="publie")
+        brouillon = Bulletin.objects.create(ecole=self.ecole_a, eleve=self.enfant1, classe=self.classe_a,
+                                            annee_scolaire=annee, trimestre="t2", statut="brouillon")
+        autre = Bulletin.objects.create(ecole=self.ecole_a, eleve=self.enfant2, classe=self.classe_a,
+                                        annee_scolaire=annee, trimestre="t1", statut="publie")
+        self.client.force_authenticate(self.compte1)
+        with patch("eleves.espace_parent.generer_pdf_bulletin", return_value=("bulletins/x", b"")), \
+             patch("eleves.espace_parent.cloudinary.utils.private_download_url", return_value="https://exemple/x.pdf"):
+            ok = self.client.get(f"{ENFANTS}{self.enfant1.id}/bulletins/{pub.id}/pdf/")
+            self.assertEqual(ok.status_code, 200)
+            self.assertEqual(ok.data["url"], "https://exemple/x.pdf")
+            # Brouillon : refusé. Bulletin d'un autre enfant : refusé.
+            self.assertEqual(self.client.get(f"{ENFANTS}{self.enfant1.id}/bulletins/{brouillon.id}/pdf/").status_code, 404)
+            self.assertEqual(self.client.get(f"{ENFANTS}{self.enfant1.id}/bulletins/{autre.id}/pdf/").status_code, 404)
+            self.assertEqual(self.client.get(f"{ENFANTS}{self.enfant2.id}/bulletins/{autre.id}/pdf/").status_code, 404)
+
+    def test_telechargement_du_recu(self):
+        mon = Paiement.objects.create(ecole=self.ecole_a, eleve=self.enfant1,
+                                      annee_scolaire=self.classe_a.annee_scolaire, montant=100000)
+        autre = Paiement.objects.create(ecole=self.ecole_a, eleve=self.enfant2,
+                                        annee_scolaire=self.classe_a.annee_scolaire, montant=50000)
+        self.client.force_authenticate(self.compte1)
+        with patch("eleves.espace_parent.generer_recu_pdf", return_value=b"%PDF-1.4 test"):
+            ok = self.client.get(f"{ENFANTS}{self.enfant1.id}/paiements/{mon.id}/recu/")
+            self.assertEqual(ok.status_code, 200)
+            self.assertEqual(ok["Content-Type"], "application/pdf")
+            self.assertIn(mon.numero_recu, ok["Content-Disposition"])
+            # Reçu d'un autre enfant : refusé, même en passant par son propre enfant.
+            self.assertEqual(self.client.get(f"{ENFANTS}{self.enfant1.id}/paiements/{autre.id}/recu/").status_code, 404)
+            self.assertEqual(self.client.get(f"{ENFANTS}{self.enfant2.id}/paiements/{autre.id}/recu/").status_code, 404)
+
+    def test_accueil_resume_et_isolation(self):
+        annee = self.classe_a.annee_scolaire
+        maths = Matiere.objects.create(ecole=self.ecole_a, nom="Maths", coefficient=2)
+        Note.objects.create(ecole=self.ecole_a, eleve=self.enfant1, matiere=maths, classe=self.classe_a,
+                            annee_scolaire=annee, trimestre="t1", valeur=14)
+        Note.objects.create(ecole=self.ecole_a, eleve=self.enfant2, matiere=maths, classe=self.classe_a,
+                            annee_scolaire=annee, trimestre="t1", valeur=5)
+        PresenceEleve.objects.create(ecole=self.ecole_a, eleve=self.enfant1, classe=self.classe_a,
+                                     annee_scolaire=annee, date=timezone.localdate(), statut="absent")
+        FraisScolarite.objects.create(ecole=self.ecole_a, annee_scolaire=annee, niveau=self.classe_a.niveau,
+                                      libelle="Scolarité", montant=1000000)
+        Paiement.objects.create(ecole=self.ecole_a, eleve=self.enfant1, annee_scolaire=annee, montant=400000)
+        Bulletin.objects.create(ecole=self.ecole_a, eleve=self.enfant1, classe=self.classe_a,
+                                annee_scolaire=annee, trimestre="t1", statut="publie")
+        for jour in range(7):  # un cours chaque jour : il y a toujours un « prochain cours »
+            CreneauEmploi.objects.create(ecole=self.ecole_a, classe=self.classe_a, jour=jour,
+                                         debut=time(0, 1), fin=time(23, 59), matiere=maths)
+        self.client.force_authenticate(self.compte1)
+        r = self.client.get("/api/parent/accueil/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual([e["id"] for e in r.data["enfants"]], [self.enfant1.id])  # jamais l'enfant d'un autre parent
+        e = r.data["enfants"][0]
+        self.assertEqual((e["derniere_note"]["matiere"], e["derniere_note"]["valeur"]), ("Maths", 14.0))
+        self.assertEqual(e["moyenne"]["valeur"], 14.0)
+        self.assertEqual(e["absences_semaine"]["absent"], 1)
+        self.assertEqual((e["frais"]["total_du"], e["frais"]["reste"]), (1000000, 600000))
+        self.assertEqual(e["bulletins_publies"], 1)
+        self.assertEqual(e["prochain_cours"]["intitule"], "Maths")
+
+    def test_accueil_reserve_aux_parents(self):
+        self.client.force_authenticate(self.directeur)
+        self.assertEqual(self.client.get("/api/parent/accueil/").status_code, 403)
 
     # ----- Lecture seule et séparation des espaces -----
     def test_parent_refuse_sur_l_api_du_personnel(self):
